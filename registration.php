@@ -1,15 +1,18 @@
 <?php
-$name = $email = "";
+// Initialize variables
+$name = $email = $password = $confirm_password = "";
 $errors = [];
-$success = "";
+$success_message = "";
 
+// Handle form submission
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
 
-    $name = trim($_POST["name"]);
-    $email = trim($_POST["email"]);
-    $password = $_POST["password"];
-    $confirm_password = $_POST["confirm_password"];
+    $name = trim($_POST["name"] ?? "");
+    $email = trim($_POST["email"] ?? "");
+    $password = $_POST["password"] ?? "";
+    $confirm_password = $_POST["confirm_password"] ?? "";
 
+    // Validation
     if (empty($name)) {
         $errors['name'] = "Name is required.";
     }
@@ -23,47 +26,58 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     if (empty($password)) {
         $errors['password'] = "Password is required.";
     } elseif (strlen($password) < 6) {
-        $errors['password'] = "Password must be at least 6 characters long.";
-    } elseif (!preg_match('/[!@#$%^&*]/', $password)) {
-        $errors['password'] = "Password must contain at least one special character (!@#$%^&*).";
+        $errors['password'] = "Password must be at least 6 characters.";
+    } elseif (!preg_match("/[!@#$%^&*(),.?\":{}|<>]/", $password)) {
+        $errors['password'] = "Password must include at least one special character.";
     }
 
-    if ($confirm_password !== $password) {
-        $errors['confirm'] = "Passwords do not match.";
+    if ($password !== $confirm_password) {
+        $errors['confirm_password'] = "Passwords do not match.";
     }
 
+    // If no errors, process the registration
     if (empty($errors)) {
-
         $file = "users.json";
-        $json_data = file_get_contents($file);
 
-        if ($json_data === false) {
-            $errors['file'] = "Error reading user data file.";
-        } else {
-
-            $users = json_decode($json_data, true);
-
-            if (!is_array($users)) {
-                $users = [];
+        // Create users.json if it does not exist
+        if (!file_exists($file)) {
+            if (file_put_contents($file, json_encode([])) === false) {
+                $errors['file'] = "Unable to create users.json file.";
             }
+        }
 
-            $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+        if (empty($errors)) {
+            $json_data = file_get_contents($file);
 
-            $new_user = [
-                "name" => $name,
-                "email" => $email,
-                "password" => $hashed_password
-            ];
-
-            $users[] = $new_user;
-
-            $encoded_data = json_encode($users, JSON_PRETTY_PRINT);
-
-            if (file_put_contents($file, $encoded_data) === false) {
-                $errors['file'] = "Error writing to user data file.";
+            if ($json_data === false) {
+                $errors['file'] = "Failed to read users.json.";
             } else {
-                $success = "Registration successful!";
-                $name = $email = "";
+                $users = json_decode($json_data, true);
+
+                if (!is_array($users)) {
+                    $users = [];
+                }
+
+                // Hash password
+                $hashed_password = password_hash($password, PASSWORD_DEFAULT);
+
+                // New user data
+                $new_user = [
+                    "name" => $name,
+                    "email" => $email,
+                    "password" => $hashed_password
+                ];
+
+                // Add user to array
+                $users[] = $new_user;
+
+                // Write back to JSON file
+                if (file_put_contents($file, json_encode($users, JSON_PRETTY_PRINT)) === false) {
+                    $errors['file'] = "Error writing to users.json.";
+                } else {
+                    $success_message = "Registration successful!";
+                    $name = $email = "";
+                }
             }
         }
     }
@@ -76,86 +90,100 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
     <title>User Registration</title>
 
     <style>
-        body {
-            font-family: Arial;
-            padding: 30px;
-            background: #f9f9f9;
-        }
+    body {
+        font-family: Arial, sans-serif;
+        background: #fce4ec; /* light pink background */
+        padding: 40px;
+    }
 
-        .form-container {
-            width: 350px;
-            background: #ffffff;
-            padding: 20px;
-            margin: auto;
-            border-radius: 8px;
-            box-shadow: 0 0 10px #ccc;
-        }
+    .container {
+        width: 400px;
+        margin: auto;
+        background: #fff;
+        border-radius: 6px;
+        padding: 20px;
+        box-shadow: 0 0 10px rgba(0,0,0,0.2);
+    }
 
-        input[type=text], input[type=email], input[type=password] {
-            width: 95%;
-            padding: 10px;
-            margin-bottom: 10px;
-            border-radius: 6px;
-            border: 1px solid #ccc;
-        }
+    h2 {
+        text-align: center;
+        color: #d81b60; /* pink heading */
+    }
 
-        .error {
-            color: red;
-            font-size: 14px;
-            margin-bottom: 5px;
-        }
+    label {
+        font-weight: bold;
+        margin-top: 10px;
+        display: block;
+    }
 
-        .success {
-            background: #d4edda;
-            padding: 10px;
-            border-radius: 5px;
-            color: #155724;
-            margin-bottom: 15px;
-        }
+    input[type="text"],
+    input[type="password"] {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        border: 1px solid #f48fb1; /* pink border */
+        border-radius: 4px;
+    }
 
-        button {
-            padding: 10px 20px;
-            background: dodgerblue;
-            color: white;
-            border: none;
-            border-radius: 6px;
-            cursor: pointer;
-        }
+    button {
+        margin-top: 15px;
+        width: 100%;
+        background: #e91e63; /* pink button */
+        color: white;
+        padding: 10px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+    }
 
-        button:hover {
-            background: #1e6fc2;
-        }
-    </style>
+    button:hover {
+        background: #c2185b; /* darker pink on hover */
+    }
+
+    .error {
+        color: #d32f2f;
+        font-size: 13px;
+    }
+
+    .success {
+        color: #e91e63; /* pink success text */
+        text-align: center;
+        margin-bottom: 10px;
+        font-weight: bold;
+    }
+</style>
 
 </head>
 <body>
 
-<div class="form-container">
+<div class="container">
     <h2>User Registration</h2>
 
-    <?php if (!empty($success)) { ?>
-        <div class="success"><?php echo $success; ?></div>
-    <?php } ?>
+    <?php if ($success_message): ?>
+        <div class="success"><?= $success_message ?></div>
+    <?php endif; ?>
 
-    <form method="post">
+    <form method="POST">
 
-        <label>Name:</label><br>
-        <input type="text" name="name" value="<?php echo $name; ?>">
-        <div class="error"><?php echo $errors['name'] ?? ""; ?></div>
+        <label>Name:</label>
+        <input type="text" name="name" value="<?= htmlspecialchars($name) ?>">
+        <div class="error"><?= $errors['name'] ?? "" ?></div>
 
-        <label>Email:</label><br>
-        <input type="email" name="email" value="<?php echo $email; ?>">
-        <div class="error"><?php echo $errors['email'] ?? ""; ?></div>
+        <label>Email:</label>
+        <input type="text" name="email" value="<?= htmlspecialchars($email) ?>">
+        <div class="error"><?= $errors['email'] ?? "" ?></div>
 
-        <label>Password:</label><br>
+        <label>Password:</label>
         <input type="password" name="password">
-        <div class="error"><?php echo $errors['password'] ?? ""; ?></div>
+        <div class="error"><?= $errors['password'] ?? "" ?></div>
 
-        <label>Confirm Password:</label><br>
+        <label>Confirm Password:</label>
         <input type="password" name="confirm_password">
-        <div class="error"><?php echo $errors['confirm'] ?? ""; ?></div>
+        <div class="error"><?= $errors['confirm_password'] ?? "" ?></div>
 
         <button type="submit">Register</button>
+
+        <div class="error"><?= $errors['file'] ?? "" ?></div>
 
     </form>
 </div>
